@@ -32,8 +32,13 @@ pub fn get(account: &str) -> Option<String> {
     unsafe {
         let mut cred: *mut CREDENTIALW = std::ptr::null_mut();
         CredReadW(&target(account), CRED_TYPE_GENERIC, None, &mut cred).ok()?;
-        let c = &*cred;
-        let bytes = std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize).to_vec();
+        let c = cred.as_ref()?;
+        // An empty secret may come back with no blob at all, which a slice can't be made from.
+        let bytes = if c.CredentialBlob.is_null() {
+            Vec::new()
+        } else {
+            std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize).to_vec()
+        };
         CredFree(cred as *const _);
         String::from_utf8(bytes).ok()
     }
@@ -113,7 +118,7 @@ pub fn saved_smb_user(server: &str) -> Option<(String, &'static str)> {
         unsafe {
             let mut cred: *mut CREDENTIALW = std::ptr::null_mut();
             if CredReadW(&HSTRING::from(h), CRED_TYPE_DOMAIN_PASSWORD, None, &mut cred).is_ok() {
-                let user = (*cred).UserName.to_string().ok();
+                let user = cred.as_ref().filter(|c| !c.UserName.is_null()).and_then(|c| c.UserName.to_string().ok());
                 CredFree(cred as *const _);
                 if let Some(u) = user.filter(|u| !u.is_empty()) {
                     // "SERVER\name": the name is what a connection asks for.
