@@ -34,11 +34,11 @@ tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-updater = "2"
-similar = "2"
-ureq = { version = "2", default-features = false, features = ["native-tls", "json"] }
+similar = "3"
+ureq = { version = "3", default-features = false, features = ["native-tls", "json"] }
 native-tls = "0.2"
-base64 = "0.21"
-sha2 = "0.10"
+base64 = "0.23"
+sha2 = "0.11"
 hex = "0.4"
 clap = { version = "4", features = ["derive"] }
 clap_complete = "4"
@@ -52,7 +52,7 @@ libc = "0.2"
 tauri-plugin-single-instance = "2"
 # Keepr Helper, the service that makes still copies and reads the change journal (helper_service_win.rs).
 windows-service = "0.8"
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
   "Foundation",
   "Foundation_Collections",
   "Networking_Connectivity",
