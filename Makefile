@@ -8,8 +8,9 @@ APP      := src-tauri/target/release/bundle/macos/Keepr.app
 
 # The signing certificate is named in signing.local, which is untracked: the name of a keychain
 # identity is local to the machine that holds it. Copy signing.local.example and put your own
-# self-signed certificate's name in it. Without one the build is signed ad hoc, and macOS forgets
-# Keepr's permissions (Full Disk Access, Keychain items) after every rebuild.
+# certificate's name in it. Without one the build is signed ad hoc, and macOS forgets Keepr's
+# permissions (Full Disk Access, Keychain items) after every rebuild. make app and install-app sign
+# but don't notarise; make release has Apple notarise the app and the DMG (tools/notarize.py).
 -include signing.local
 SIGN_ID  := $(APPLE_SIGNING_IDENTITY)
 # "-" is an ad-hoc signature: an empty identity makes the bundler fail instead.
@@ -17,11 +18,12 @@ export APPLE_SIGNING_IDENTITY := $(if $(SIGN_ID),$(SIGN_ID),-)
 
 .PHONY: check test lint fmt app install-app install-cli dmg release dev icons sign-check screenshots
 
-## cargo test (the engine and the app), TypeScript type-check and tests (vitest), then make lint.
+## cargo test (the engine and the app), TypeScript type-check and tests (vitest), the tools' Python tests, then make lint.
 check:
 	cd src-tauri && cargo test -p keepr-engine && cargo test --lib -p keepr
 	npx tsc --noEmit -p tsconfig.json
 	npx vitest run
+	python3 -m unittest discover -s tools -p "*_test.py"
 	@$(MAKE) --no-print-directory lint
 
 ## Formatting (rustfmt, Prettier), Clippy, ESLint and the licence headers, all checked, nothing changed.
@@ -61,8 +63,9 @@ BUILD := $(shell date +%Y%m%d.%H%M%S)
 app:
 	@echo "version $$(python3 tools/bump_version.py $(VERSION)), build $(BUILD)"
 	KEEPR_BUILD=$(BUILD) $(RELEASE_ENV) RUSTFLAGS="$(RELEASE_RUSTFLAGS)" npm run tauri build -- --config '{"bundle":{"macOS":{"bundleVersion":"$(BUILD)"}}}'
+	@# -Fx: the identity is fixed text, since a Developer ID name's "(TEAMID)" would be a group to grep -E.
 	@if [ -n "$(SIGN_ID)" ]; then \
-	  codesign -dv --verbose=2 "$(APP)" 2>&1 | grep -E "^Authority=$(SIGN_ID)" >/dev/null \
+	  codesign -dv --verbose=2 "$(APP)" 2>&1 | grep -Fx "Authority=$(SIGN_ID)" >/dev/null \
 	    && echo "signed with $(SIGN_ID)" \
 	    || { echo "WARNING: app is not signed with $(SIGN_ID)"; exit 1; }; \
 	else echo "note: no signing.local, so the app is signed ad hoc"; fi
@@ -87,7 +90,7 @@ dmg:
 	@python3 tools/dmg/make_dmg.py
 	@python3 tools/update_files.py --notes "$$NOTES"
 
-## Release: make release NOTES="What's new" bumps the version, builds the app and the DMG, commits the bump, pushes, creates the GitHub release and installs the app (not with INSTALL=0). DRY_RUN=1 prints the steps (tools/release.py).
+## Release: make release NOTES="What's new" bumps the version, builds the app and the DMG and has Apple notarise them, commits the bump, pushes, creates the GitHub release and installs the app (not with INSTALL=0). DRY_RUN=1 prints the steps (tools/release.py).
 release:
 	@python3 tools/release.py
 

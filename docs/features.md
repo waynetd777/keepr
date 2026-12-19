@@ -15,7 +15,7 @@ Keepr is a backup app for macOS and Windows. It keeps every version of the files
 
 ### On a Mac
 
-Keepr isn't notarised by Apple, so the first time you open it macOS says it can't check the app for malicious software. Click **Done**, open System Settings › Privacy & Security, scroll down and click **Open Anyway** beside Keepr, then **Open Anyway** again and enter your password. It opens normally after that.
+Keepr is signed and notarised by Apple, so it opens like any other Mac app.
 
 The Welcome screen has two steps: **Add a destination**, where the backups go, then **Make a plan**, what to back up. A new plan's first backup starts as soon as you create it.
 

@@ -16,11 +16,10 @@ For a Mac with Apple silicon (M1 or later) and macOS 13 or later.
 
 1. Download [Keepr.dmg](https://github.com/waynetd777/keepr/releases/latest/download/Keepr.dmg) from the [latest release](https://github.com/waynetd777/keepr/releases/latest).
 2. Open it and drag **Keepr** onto **Applications**.
-3. Open Keepr from Applications. macOS says it can't check the app for malicious software, because it isn't notarised by Apple. Click **Done**.
-4. Open System Settings › Privacy & Security, scroll down and click **Open Anyway** beside Keepr, then **Open Anyway** again and enter your password.
-5. In the same place, under **Full Disk Access**, turn Keepr on, so it can back up every folder.
+3. Open Keepr from Applications. It's signed and notarised by Apple, so it opens like any other Mac app.
+4. In System Settings › Privacy & Security, under **Full Disk Access**, turn Keepr on, so it can back up every folder.
 
-It opens normally after that. The first time you use some features, macOS asks for permission: see [First run](docs/features.md#first-run).
+The first time you use some features, macOS asks for permission: see [First run](docs/features.md#first-run).
 
 ### Windows
 

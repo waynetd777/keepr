@@ -7,13 +7,13 @@ Tauri 2, with a React and TypeScript frontend (Vite) and a Rust backend. The bac
 | Command | What it does |
 |---|---|
 | `make dev` | Run the app with the frontend hot-reloading; Rust changes need it run again (`--no-watch`), since each relaunch asks for the Keychain password |
-| `make check` | The engine's and the app's Rust tests, the TypeScript check and tests, then `make lint` |
+| `make check` | The engine's and the app's Rust tests, the TypeScript check and tests, the tools' Python tests (`tools/*_test.py`), then `make lint` |
 | `make lint` | rustfmt, Clippy (warnings are errors), Prettier and ESLint, and a licence header on every source file; checks only |
 | `make fmt` | Reformat the Rust and TypeScript, and add the licence header where it's missing |
-| `make app` | Bump the version (1.0.0 → 1.0.1) once the current one has a release, and build the .app, signed with the identity in `signing.local` if there is one |
+| `make app` | Bump the version (1.0.0 → 1.0.1) once the current one has a release, and build the .app, signed with the identity in `signing.local` if there is one (not notarised) |
 | `make install-app` | Build it and replace the copy in /Applications |
 | `make dmg` | Pack the built app into `Keepr.dmg` for a release, and write the update files beside it |
-| `make release NOTES="…"` | Publish a release: bump, build, DMG, commit, push, GitHub release, install (`tools/release.py`) |
+| `make release NOTES="…"` | Publish a release: bump, build, notarise, DMG, commit, push, GitHub release, install (`tools/release.py`) |
 | `make screenshots` | Retake the screenshots in `docs/images/` |
 | `make icons` | Redraw the icon artwork and regenerate the icon set |
 | `make sign-check` | Show how the installed app is signed |
@@ -24,7 +24,7 @@ Tauri 2, with a React and TypeScript frontend (Vite) and a Rust backend. The bac
 
 A release build moves to the next patch version once the current one has been released, that is, once `v<version>` is tagged on GitHub (`tools/bump_version.py`, which keeps `tauri.conf.json`, `package.json`, `Cargo.toml` and the lock files in step), so local builds between releases share a version. Every build gets its own build number, stamped on the app and the binary; Settings shows both. For a minor or major step, give the version: `make app VERSION=1.1.0`. Commit the bump with the release.
 
-To publish one: `make release NOTES="What's new"` (`tools/release.py`). It refuses to start without notes or with uncommitted changes, then bumps and builds the app, makes the DMG and update files (the notes go in the update offer), commits the bump as `Keepr <version>`, pushes, creates the GitHub release with `Keepr.dmg`, `Keepr.app.tar.gz` and `latest.json`, and installs the app, opening it again if it was running. `INSTALL=0` skips the install, `VERSION=1.1.0` sets the version, and `DRY_RUN=1` prints the steps without doing them. After a failure, run it again: the unreleased version is kept. The README's download link points at the latest release's `Keepr.dmg`, so keep that name. `tools/dmg/make_dmg.py` draws the window's background from `tools/dmg/background.html` (rendered by WebKit) and has Finder lay out the icons, so the first run asks to let the terminal control Finder. macOS 27's Finder shows a disk image's dot-named items (`.background`, `.fseventsd`) and moves the icons down to make room for them, so the script flags them invisible and its layout puts them outside the window. Before uploading a DMG, open it and check the window: only the app, the arrow and Applications, level with each other.
+To publish one: `make release NOTES="What's new"` (`tools/release.py`). It refuses to start without notes, with uncommitted changes, or unless `tools/notarize.py check` finds the Developer ID certificate and the notarytool profile ([Signing and permissions](#signing-and-permissions)), then bumps and builds the app, has Apple notarise it and staples the ticket (`tools/notarize.py app`, before the updater packs it), makes the DMG and update files (the notes go in the update offer), signs, notarises and staples the DMG (`tools/notarize.py dmg`), commits the bump as `Keepr <version>`, pushes, creates the GitHub release with `Keepr.dmg`, `Keepr.app.tar.gz` and `latest.json` (the notes, then an Installing section, with getting past SmartScreen on Windows: `FIRST_RUN`), and installs the app, opening it again if it was running. `INSTALL=0` skips the install, `VERSION=1.1.0` sets the version, and `DRY_RUN=1` prints the steps without doing them. After a failure, run it again: the unreleased version is kept. The README's download link points at the latest release's `Keepr.dmg`, so keep that name. `tools/dmg/make_dmg.py` draws the window's background from `tools/dmg/background.html` (rendered by WebKit) and has Finder lay out the icons, so the first run asks to let the terminal control Finder. macOS 27's Finder shows a disk image's dot-named items (`.background`, `.fseventsd`) and moves the icons down to make room for them, so the script flags them invisible and its layout puts them outside the window. Before uploading a DMG, open it and check the window: only the app, the arrow and Applications, level with each other.
 
 ## Updates
 
@@ -136,6 +136,14 @@ Ad-hoc builds make macOS forget Keepr's Full Disk Access and Keychain permission
 3. Give the installed app Full Disk Access once (System Settings › Privacy & Security).
 
 The Keychain still asks once after each new build, since a self-signed app has no Team ID; Keepr reads its item at startup so the prompt comes then.
+
+Releases are signed with a Developer ID Application certificate and notarised, so Gatekeeper opens them without a warning. Setting that up, once per Mac that releases:
+
+1. Xcode → Settings → Accounts → Manage Certificates → + → Developer ID Application (the team's Account Holder only). Check `security find-identity -v -p codesigning` lists it.
+2. Make an app-specific password at account.apple.com (Sign-In and Security), then store it in the keychain as a notarytool profile: `xcrun notarytool store-credentials apple-notary --apple-id <Apple ID> --team-id <Team ID>`, which asks for the password.
+3. In `signing.local`, set `APPLE_SIGNING_IDENTITY` to the Developer ID certificate's full name and `NOTARY_PROFILE = apple-notary`. `python3 tools/notarize.py check` says whether it's ready.
+
+Notarising takes a few minutes per submission, twice a release. `make app` and `make install-app` sign with the same certificate but don't notarise: an app built on this Mac isn't quarantined, so Gatekeeper doesn't ask. A Developer ID certificate has a Team ID, so the Keychain trusts every build signed with it; switching to it means granting Full Disk Access again and allowing the Keychain prompt once.
 
 ## Open at Login
 
