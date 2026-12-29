@@ -309,7 +309,7 @@ fn get(obj: &IWbemClassObject, name: &str) -> Result<Value, String> {
         obj.Get(&HSTRING::from(name), 0, &mut v, None, None).map_err(|e| e.message())?;
         let inner = &v.Anonymous.Anonymous;
         let out = if inner.vt == VT_BSTR {
-            json!(inner.Anonymous.bstrVal.to_string())
+            json!(inner.Anonymous.bstrVal.display().to_string())
         } else if inner.vt == VT_I4 || inner.vt == VT_UI4 {
             json!(inner.Anonymous.lVal)
         } else {

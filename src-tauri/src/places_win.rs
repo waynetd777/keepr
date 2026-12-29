@@ -125,7 +125,7 @@ pub fn sync_roots() -> Vec<SyncRoot> {
                     continue;
                 }
                 let mut sub = HKEY::default();
-                let path = HSTRING::from(format!(r"{base}\{id}\UserSyncRoots"));
+                let path = HSTRING::from(format!(r"{}\{id}\UserSyncRoots", base.display()));
                 if RegOpenKeyExW(HKEY_LOCAL_MACHINE, &path, None, KEY_READ, &mut sub).is_err() {
                     continue;
                 }
