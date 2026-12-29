@@ -1,0 +1,10 @@
+# Lint and format for the Python in tools/ (make lint, make fmt). The repo's own settings, so the
+# result does not depend on a user-level ruff config.
+line-length = 140
+extend-exclude = ["_sift"]  # sift's own runtime, not this repo's code
+target-version = "py310"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "PIE", "RUF", "PLW", "EXE"]
+# Long strings and comments are left as written; reusing a loop variable is this code's style.
+ignore = ["E501", "PLW2901", "PLW0603"]
