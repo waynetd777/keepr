@@ -43,6 +43,11 @@ updates:
         update-types: ["version-update:semver-minor"]
       - dependency-name: zstd
         update-types: ["version-update:semver-minor"]
+  # The version in rust-toolchain.toml.
+  - package-ecosystem: rust-toolchain
+    directory: /
+    schedule:
+      interval: monthly
   - package-ecosystem: github-actions
     directory: /
     schedule:
