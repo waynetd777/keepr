@@ -20,6 +20,29 @@ updates:
     groups:
       cargo:
         patterns: ["*"]
+    # A new major version is moved to by hand: these read and write the backups, or need code changed.
+    # Dependabot counts 0.10 to 0.11 as minor, so the libraries still at 0.x are named.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: argon2
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: base64
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: chacha20poly1305
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: hmac
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: rand
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: sha2
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: windows
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: windows-sys
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: zstd
+        update-types: ["version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

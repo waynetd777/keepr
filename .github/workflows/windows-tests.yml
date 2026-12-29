@@ -15,13 +15,22 @@ on:
       - "package*.json"
       - "tsconfig*.json"
       - ".github/workflows/windows-tests.yml"
+  # So a dependency update that doesn't compile is caught before it is merged.
+  pull_request:
+    branches: [main]
+    paths:
+      - "src-tauri/**"
+      - "src/**"
+      - "package*.json"
+      - "tsconfig*.json"
+      - ".github/workflows/windows-tests.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-tests
+  group: windows-tests-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

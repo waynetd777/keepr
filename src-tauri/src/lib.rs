@@ -1765,8 +1765,7 @@ pub fn run() {
                         let _ = emitter.run_on_main_thread(move || {
                             if let (Some(c), Some(t)) = (h.try_state::<Core_>(), h.tray_by_id("main")) {
                                 if let Ok(img) = tauri::image::Image::from_bytes(tray_icon_for(&c)) {
-                                    let _ = t.set_icon(Some(img));
-                                    let _ = t.set_icon_as_template(cfg!(target_os = "macos"));
+                                    let _ = t.set_icon_templated(Some(img));
                                 }
                             }
                         });
@@ -1807,8 +1806,7 @@ pub fn run() {
 
             let icon = tauri::image::Image::from_bytes(tray_icon_for(&core)).expect("tray icon is a valid png");
             TrayIconBuilder::with_id("main")
-                .icon(icon)
-                .icon_as_template(cfg!(target_os = "macos"))
+                .icon_templated(icon)
                 .tooltip("Keepr")
                 .on_tray_icon_event(|tray, ev| {
                     // Windows' tray icons open their menu on a right-click too.
