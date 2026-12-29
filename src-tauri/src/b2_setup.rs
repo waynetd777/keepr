@@ -12,6 +12,7 @@
 //! works only in that one bucket, with only what it needs, and keeps that key in the Keychain.
 
 use crate::aws_setup::{Made, Mode};
+use crate::cloud_setup::answer;
 use base64::Engine;
 use serde_json::{json, Value};
 
@@ -25,50 +26,34 @@ struct Account {
 }
 
 /// B2's error ({"code": …, "message": …}) in words.
-fn explain(e: ureq::Error) -> String {
-    match e {
-        ureq::Error::Status(_, r) => {
-            let v: Value = r.into_json().unwrap_or_default();
-            let code = v["code"].as_str().unwrap_or_default();
-            let msg = v["message"].as_str().unwrap_or_default();
-            match code {
-                "bad_auth_token" | "unauthorized" if msg.contains("key") || msg.contains("capab") => {
-                    format!("That key isn't allowed to do this ({msg}). Use the account's master application key.")
-                }
-                "bad_auth_token" | "unauthorized" => "Backblaze didn't accept that key ID and application key.".into(),
-                "duplicate_bucket_name" => "Another Backblaze account already has a bucket with that name. Choose another.".into(),
-                "too_many_buckets" => "This account has as many buckets as Backblaze allows.".into(),
-                _ if !msg.is_empty() => format!("Backblaze said: {msg}"),
-                _ => format!("Backblaze answered {code}."),
-            }
+fn explain(status: u16, v: Value) -> String {
+    let code = v["code"].as_str().unwrap_or_default();
+    let msg = v["message"].as_str().unwrap_or_default();
+    match code {
+        "bad_auth_token" | "unauthorized" if msg.contains("key") || msg.contains("capab") => {
+            format!("That key isn't allowed to do this ({msg}). Use the account's master application key.")
         }
-        e => format!("Couldn't reach Backblaze: {e}"),
+        "bad_auth_token" | "unauthorized" => "Backblaze didn't accept that key ID and application key.".into(),
+        "duplicate_bucket_name" => "Another Backblaze account already has a bucket with that name. Choose another.".into(),
+        "too_many_buckets" => "This account has as many buckets as Backblaze allows.".into(),
+        _ if !msg.is_empty() => format!("Backblaze said: {msg}"),
+        _ => format!("Backblaze answered {status}."),
     }
 }
 
 fn authorize(key_id: &str, key: &str) -> Result<Account, String> {
-    let agent = crate::cloud_setup::http_agent()?;
+    let agent = crate::cloud_setup::http_agent();
     let basic = base64::engine::general_purpose::STANDARD.encode(format!("{}:{}", key_id.trim(), key.trim()));
-    let v: Value = agent
-        .get("https://api.backblazeb2.com/b2api/v2/b2_authorize_account")
-        .set("Authorization", &format!("Basic {basic}"))
-        .call()
-        .map_err(explain)?
-        .into_json()
-        .map_err(|e| e.to_string())?;
+    let r = agent.get("https://api.backblazeb2.com/b2api/v2/b2_authorize_account").header("Authorization", format!("Basic {basic}")).call();
+    let v = answer(r, "Backblaze", explain)?;
     let s = |k: &str| v[k].as_str().unwrap_or_default().to_string();
     Ok(Account { id: s("accountId"), api: s("apiUrl"), token: s("authorizationToken"), s3: s("s3ApiUrl"), agent })
 }
 
 impl Account {
     fn call(&self, op: &str, body: Value) -> Result<Value, String> {
-        self.agent
-            .post(&format!("{}/b2api/v2/{op}", self.api))
-            .set("Authorization", &self.token)
-            .send_json(body)
-            .map_err(explain)?
-            .into_json()
-            .map_err(|e| e.to_string())
+        let r = self.agent.post(format!("{}/b2api/v2/{op}", self.api)).header("Authorization", &self.token).send_json(body);
+        answer(r, "Backblaze", explain)
     }
 
     /// Each bucket in the account, as B2 describes it.
@@ -182,7 +167,7 @@ mod tests {
             api: String::new(),
             token: String::new(),
             s3: "https://s3.eu-central-003.backblazeb2.com".into(),
-            agent: ureq::agent(),
+            agent: crate::cloud_setup::http_agent(),
         };
         assert_eq!(a.region(), "eu-central-003");
         assert_eq!(keep_latest()[0]["daysFromHidingToDeleting"], 1);

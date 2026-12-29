@@ -29,6 +29,7 @@ pub mod check;
 #[cfg(test)]
 mod compat;
 pub mod crypto;
+pub mod http;
 pub mod paths;
 pub mod priority;
 pub mod prune;
@@ -56,9 +57,9 @@ impl Id {
         Ok(Id(a))
     }
     pub fn random() -> Id {
-        use rand::RngCore;
+        use rand::Rng;
         let mut a = [0u8; 32];
-        rand::thread_rng().fill_bytes(&mut a);
+        rand::rng().fill_bytes(&mut a);
         Id(a)
     }
     /// The first 8 hex digits, for names people might see.

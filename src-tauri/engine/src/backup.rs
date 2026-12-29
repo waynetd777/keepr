@@ -702,7 +702,8 @@ impl Walk<'_> {
 /// Cuts a file into chunks. Where it cuts decides what is recognised as already backed up, so it
 /// must never change for a given chunker (compat.rs).
 pub(crate) fn chunks<R: std::io::Read>(f: R, c: &crate::repo::Chunker) -> impl Iterator<Item = Result<Vec<u8>>> {
-    fastcdc::v2020::StreamCDC::new(f, c.min, c.avg, c.max).map(|c| c.map(|c| c.data).map_err(|e| Error::new(e.to_string())))
+    fastcdc::v2020::StreamCDC::new(f, c.min as usize, c.avg as usize, c.max as usize)
+        .map(|c| c.map(|c| c.data).map_err(|e| Error::new(e.to_string())))
 }
 
 /// Reads a file and stores its chunks.

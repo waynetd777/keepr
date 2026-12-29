@@ -94,7 +94,7 @@ pub fn run(repo: &Repo, read_share: f64, ctl: &Control) -> Result<Report> {
 
     if read_share > 0.0 && !packs.is_empty() {
         let mut order: Vec<usize> = (0..packs.len()).collect();
-        order.shuffle(&mut rand::thread_rng());
+        order.shuffle(&mut rand::rng());
         let n = ((packs.len() as f64 * read_share).ceil() as usize).clamp(1, packs.len());
         ctl.progress.files_to_read.store(n as u64, Relaxed);
         for &i in &order[..n] {

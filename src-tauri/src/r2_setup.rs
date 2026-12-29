@@ -20,33 +20,27 @@ struct Cf {
 }
 
 /// Cloudflare's errors ({"errors": [{"message": …}]}) in words.
-fn explain(e: ureq::Error) -> String {
-    match e {
-        ureq::Error::Status(code, r) => {
-            let v: Value = r.into_json().unwrap_or_default();
-            let msg = v["errors"].as_array().and_then(|a| a.first()).and_then(|e| e["message"].as_str()).unwrap_or_default().to_string();
-            match code {
-                401 => "Cloudflare didn't accept that token.".into(),
-                // R2 not yet turned on for the account comes back as a 403 too, but no token can fix it.
-                403 if msg.contains("enable R2") => {
-                    "R2 isn't turned on for this Cloudflare account yet. Open R2 Object Storage in the Cloudflare dashboard, turn it on, then try again with the same token.".into()
-                }
-                403 => format!(
-                    "That token isn't allowed to do this{}. It needs R2 Storage: Edit and API Tokens: Edit.",
-                    if msg.is_empty() { String::new() } else { format!(" ({msg})") }
-                ),
-                _ if msg.contains("already exists") => "You already have a bucket with that name. Choose another.".into(),
-                _ if !msg.is_empty() => format!("Cloudflare said: {msg}"),
-                _ => format!("Cloudflare answered {code}."),
-            }
+fn explain(code: u16, v: Value) -> String {
+    let msg = v["errors"].as_array().and_then(|a| a.first()).and_then(|e| e["message"].as_str()).unwrap_or_default().to_string();
+    match code {
+        401 => "Cloudflare didn't accept that token.".into(),
+        // R2 not yet turned on for the account comes back as a 403 too, but no token can fix it.
+        403 if msg.contains("enable R2") => {
+            "R2 isn't turned on for this Cloudflare account yet. Open R2 Object Storage in the Cloudflare dashboard, turn it on, then try again with the same token.".into()
         }
-        e => format!("Couldn't reach Cloudflare: {e}"),
+        403 => format!(
+            "That token isn't allowed to do this{}. It needs R2 Storage: Edit and API Tokens: Edit.",
+            if msg.is_empty() { String::new() } else { format!(" ({msg})") }
+        ),
+        _ if msg.contains("already exists") => "You already have a bucket with that name. Choose another.".into(),
+        _ if !msg.is_empty() => format!("Cloudflare said: {msg}"),
+        _ => format!("Cloudflare answered {code}."),
     }
 }
 
 impl Cf {
     fn new(token: &str) -> Result<Cf, String> {
-        Ok(Cf { token: token.trim().to_string(), agent: crate::cloud_setup::http_agent()? })
+        Ok(Cf { token: token.trim().to_string(), agent: crate::cloud_setup::http_agent() })
     }
 
     fn call(&self, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
@@ -55,12 +49,18 @@ impl Cf {
 
     /// The whole answer, for when what's beside the result matters (a list's next-page cursor).
     fn call_whole(&self, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
-        let req = self.agent.request(method, &format!("{API}{path}")).set("Authorization", &format!("Bearer {}", self.token));
+        let req = ureq::http::Request::builder()
+            .method(method)
+            .uri(format!("{API}{path}"))
+            .header("Authorization", format!("Bearer {}", self.token));
         let r = match body {
-            Some(b) => req.send_json(b),
-            None => req.call(),
+            Some(b) => {
+                let req = req.header("Content-Type", "application/json").body(b.to_string());
+                req.map_err(ureq::Error::from).and_then(|r| self.agent.run(r))
+            }
+            None => req.body(()).map_err(ureq::Error::from).and_then(|r| self.agent.run(r)),
         };
-        r.map_err(explain)?.into_json().map_err(|e| e.to_string())
+        crate::cloud_setup::answer(r, "Cloudflare", explain)
     }
 
     /// The accounts this token can see: (id, name).

@@ -10,11 +10,26 @@ use std::time::Duration;
 /// Tells the setup card how far setup has got: step n of a total, and what it's doing now.
 pub type Step<'a> = &'a dyn Fn(u32, u32, &str);
 
-/// An HTTPS client using the system's TLS, so a proxy or a company root certificate that macOS
-/// trusts is trusted here too, with a time limit generous enough for a slow bucket creation.
-pub fn http_agent() -> Result<ureq::Agent, String> {
-    let tls = native_tls::TlsConnector::new().map_err(|e| e.to_string())?;
-    Ok(ureq::AgentBuilder::new().tls_connector(std::sync::Arc::new(tls)).timeout(Duration::from_secs(60)).build())
+/// The engine's HTTPS client, with a time limit generous enough for a slow bucket creation.
+pub fn http_agent() -> ureq::Agent {
+    keepr_engine::http::agent(Some(Duration::from_secs(60)), true)
+}
+
+/// A service's JSON answer: `explain` puts an error status and its answer into words, and
+/// `service` is who couldn't be reached.
+pub fn answer(
+    r: Result<ureq::http::Response<ureq::Body>, ureq::Error>,
+    service: &str,
+    explain: impl Fn(u16, serde_json::Value) -> String,
+) -> Result<serde_json::Value, String> {
+    let mut r = r.map_err(|e| format!("Couldn't reach {service}: {e}"))?;
+    let status = r.status();
+    let v = r.body_mut().read_json();
+    if status.is_success() {
+        v.map_err(|e| e.to_string())
+    } else {
+        Err(explain(status.as_u16(), v.unwrap_or_default()))
+    }
 }
 
 /// Whether a name follows S3's rule: 3 to 63 lower-case letters, digits and hyphens, neither

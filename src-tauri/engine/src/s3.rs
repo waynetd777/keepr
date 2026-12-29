@@ -10,7 +10,7 @@
 //! the prefix plus the repository path ("keepr/Documents 1c9b7f/packs/ab/abcd.pack").
 
 use crate::backend::Backend;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::{Digest, Sha256};
 use std::io::{self, Read};
 use std::time::Duration;
@@ -55,13 +55,8 @@ impl S3 {
         }
         // Amazon wants the bucket in the host name; a dotted name would break its certificate.
         let path_style = !host.ends_with(".amazonaws.com") || cfg.bucket.contains('.');
-        let tls = native_tls::TlsConnector::new().map_err(io::Error::other)?;
-        let agent = ureq::AgentBuilder::new()
-            .tls_connector(std::sync::Arc::new(tls))
-            .timeout_connect(Duration::from_secs(20))
-            .timeout_read(Duration::from_secs(120))
-            .timeout_write(Duration::from_secs(120))
-            .build();
+        // No redirects: a request is signed for one server, and Amazon's name the bucket's real region.
+        let agent = crate::http::agent(None, false);
         let cfg = Config {
             prefix: cfg.prefix.trim_matches('/').to_string(),
             bucket: cfg.bucket.trim().to_string(),
@@ -118,14 +113,7 @@ impl S3 {
     }
 
     /// One signed request, tried again after a pause if the network or the server stumbled.
-    fn send(
-        &self,
-        method: &str,
-        key: &str,
-        query: &[(&str, &str)],
-        body: &[u8],
-        range: Option<(u64, u64)>,
-    ) -> Result<ureq::Response, Fail> {
+    fn send(&self, method: &str, key: &str, query: &[(&str, &str)], body: &[u8], range: Option<(u64, u64)>) -> Result<Response, Fail> {
         let mut last = None;
         for attempt in 0..TRIES {
             if attempt > 0 {
@@ -140,14 +128,7 @@ impl S3 {
         Err(last.unwrap())
     }
 
-    fn send_once(
-        &self,
-        method: &str,
-        key: &str,
-        query: &[(&str, &str)],
-        body: &[u8],
-        range: Option<(u64, u64)>,
-    ) -> Result<ureq::Response, Fail> {
+    fn send_once(&self, method: &str, key: &str, query: &[(&str, &str)], body: &[u8], range: Option<(u64, u64)>) -> Result<Response, Fail> {
         let (host, path) = if self.path_style {
             (self.host.clone(), format!("/{}/{}", uri_encode(&self.cfg.bucket, true), uri_encode(key, false)))
         } else {
@@ -174,20 +155,30 @@ impl S3 {
             self.cfg.access_key
         );
         let url = format!("{}://{host}{path}{}{qs}", self.scheme, if qs.is_empty() { "" } else { "?" });
-        let mut req =
-            self.agent.request(method, &url).set("x-amz-date", &amz_date).set("x-amz-content-sha256", &payload).set("authorization", &auth);
+        let mut req = ureq::http::Request::builder()
+            .method(method)
+            .uri(&url)
+            .header("x-amz-date", &amz_date)
+            .header("x-amz-content-sha256", &payload)
+            .header("authorization", &auth);
         if let Some((from, len)) = range {
-            req = req.set("range", &format!("bytes={from}-{}", from + len - 1));
+            req = req.header("range", format!("bytes={from}-{}", from + len - 1));
         }
-        let res = if method == "PUT" { req.send_bytes(body) } else { req.call() };
+        let net = |e: ureq::Error| Fail::Network(e.to_string());
+        let res = if method == "PUT" {
+            self.agent.run(req.body(body).map_err(|e| net(e.into()))?)
+        } else {
+            self.agent.run(req.body(()).map_err(|e| net(e.into()))?)
+        };
         match res {
-            Ok(r) => Ok(r),
-            Err(ureq::Error::Status(code, r)) => {
-                let region = r.header("x-amz-bucket-region").map(str::to_string);
-                let text = r.into_string().unwrap_or_default();
+            Ok(r) if r.status().is_success() => Ok(r),
+            Ok(r) => {
+                let code = r.status().as_u16();
+                let region = header(&r, "x-amz-bucket-region").map(str::to_string);
+                let text = r.into_body().read_to_string().unwrap_or_default();
                 Err(Fail::Status(code, tag(&text, "Code").unwrap_or_default(), region, tag(&text, "Message").unwrap_or_default()))
             }
-            Err(e) => Err(Fail::Network(e.to_string())),
+            Err(e) => Err(net(e)),
         }
     }
 
@@ -239,7 +230,7 @@ impl S3 {
             };
             let want: Option<u64> = match range {
                 Some((_, len)) => Some(len),
-                None => r.header("content-length").and_then(|l| l.parse().ok()),
+                None => header(&r, "content-length").and_then(|l| l.parse().ok()),
             };
             match S3::body(r, range.map_or(u64::MAX, |(_, len)| len)) {
                 Ok(out) if want.is_none_or(|w| w == out.len() as u64) => return Ok(out),
@@ -250,9 +241,9 @@ impl S3 {
         Err(last.unwrap())
     }
 
-    fn body(r: ureq::Response, limit: u64) -> io::Result<Vec<u8>> {
-        let mut out = Vec::with_capacity(r.header("content-length").and_then(|l| l.parse().ok()).unwrap_or(0).min(limit as usize));
-        r.into_reader().take(limit).read_to_end(&mut out)?;
+    fn body(r: Response, limit: u64) -> io::Result<Vec<u8>> {
+        let mut out = Vec::with_capacity(header(&r, "content-length").and_then(|l| l.parse().ok()).unwrap_or(0).min(limit as usize));
+        r.into_body().into_reader().take(limit).read_to_end(&mut out)?;
         Ok(out)
     }
 }
@@ -301,7 +292,7 @@ impl Backend for S3 {
     fn size(&self, path: &str) -> io::Result<u64> {
         let key = self.key(path)?;
         let r = self.send("HEAD", &key, &[], &[], None).map_err(|e| e.into_io(&self.cfg))?;
-        r.header("content-length").and_then(|l| l.parse().ok()).ok_or_else(|| io::Error::other("the server didn't say how big it is"))
+        header(&r, "content-length").and_then(|l| l.parse().ok()).ok_or_else(|| io::Error::other("the server didn't say how big it is"))
     }
 
     fn describe(&self) -> String {
@@ -330,8 +321,14 @@ impl crate::backup::Remote for S3 {
         // The key as the bucket has it: no checks on its shape, since Keepr didn't make it.
         let full = if self.cfg.prefix.is_empty() { key.to_string() } else { format!("{}/{key}", self.cfg.prefix) };
         let r = self.send("GET", &full, &[], &[], None).map_err(|e| e.into_io(&self.cfg))?;
-        Ok(Box::new(r.into_reader()))
+        Ok(Box::new(r.into_body().into_reader()))
     }
+}
+
+type Response = ureq::http::Response<ureq::Body>;
+
+fn header<'a>(r: &'a Response, name: &str) -> Option<&'a str> {
+    r.headers().get(name)?.to_str().ok()
 }
 
 enum Fail {

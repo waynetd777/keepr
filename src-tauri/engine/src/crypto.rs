@@ -16,7 +16,7 @@
 use crate::{Error, Result};
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
-use rand::RngCore;
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 
 pub const NONCE: usize = 24;
@@ -63,8 +63,8 @@ impl Keys {
 
 fn seal_with(c: &XChaCha20Poly1305, plain: &[u8]) -> Vec<u8> {
     let mut nonce = [0u8; NONCE];
-    rand::thread_rng().fill_bytes(&mut nonce);
-    let ct = c.encrypt(XNonce::from_slice(&nonce), plain).expect("encrypting into memory can't fail");
+    rand::rng().fill_bytes(&mut nonce);
+    let ct = c.encrypt(&XNonce::from(nonce), plain).expect("encrypting into memory can't fail");
     let mut out = Vec::with_capacity(NONCE + ct.len());
     out.extend_from_slice(&nonce);
     out.extend_from_slice(&ct);
@@ -75,8 +75,8 @@ fn open_with(c: &XChaCha20Poly1305, sealed: &[u8]) -> Result<Vec<u8>> {
     if sealed.len() < NONCE + 16 {
         return Err(Error::new("damaged data: too short to decrypt"));
     }
-    c.decrypt(XNonce::from_slice(&sealed[..NONCE]), &sealed[NONCE..])
-        .map_err(|_| Error::new("damaged data, or the wrong key: it doesn't decrypt"))
+    let (nonce, ct) = sealed.split_first_chunk::<NONCE>().expect("checked above");
+    c.decrypt(&XNonce::from(*nonce), ct).map_err(|_| Error::new("damaged data, or the wrong key: it doesn't decrypt"))
 }
 
 /// How the master key is kept in `keepr-repo.json`.
@@ -107,7 +107,7 @@ impl Default for Kdf {
 impl Kdf {
     pub fn new() -> Kdf {
         let mut salt = [0u8; 16];
-        rand::thread_rng().fill_bytes(&mut salt);
+        rand::rng().fill_bytes(&mut salt);
         Kdf { alg: "argon2id".into(), m_kib: 64 * 1024, t: 3, p: 1, salt: hex::encode(salt) }
     }
 
@@ -134,7 +134,7 @@ impl Kdf {
 /// can be read aloud, typed or printed.
 pub fn new_recovery_key() -> String {
     let mut b = [0u8; 32];
-    rand::thread_rng().fill_bytes(&mut b);
+    rand::rng().fill_bytes(&mut b);
     let s = base32(&b);
     s.as_bytes().chunks(8).map(|c| std::str::from_utf8(c).unwrap()).collect::<Vec<_>>().join("-")
 }
@@ -173,7 +173,7 @@ impl Encryption {
     /// A new master key, sealed by the password and a new recovery key (returned for the user to keep).
     pub fn create(password: &str, kdf: Kdf) -> Result<(Encryption, [u8; 32], String)> {
         let mut master = [0u8; 32];
-        rand::thread_rng().fill_bytes(&mut master);
+        rand::rng().fill_bytes(&mut master);
         let recovery = new_recovery_key();
         let pk = kek_cipher(&kdf.derive(password)?);
         let rk = kek_cipher(&recovery_kek(&recovery));
