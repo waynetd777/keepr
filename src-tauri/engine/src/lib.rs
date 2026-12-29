@@ -26,6 +26,8 @@ pub mod backend;
 pub mod backup;
 pub mod browse;
 pub mod check;
+#[cfg(test)]
+mod compat;
 pub mod crypto;
 pub mod paths;
 pub mod priority;

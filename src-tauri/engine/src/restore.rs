@@ -136,6 +136,8 @@ struct Job<'a> {
 
 fn set_times(p: &Path, n: &Node) {
     let t = filetime::FileTime::from_unix_time(n.mtime.div_euclid(1_000_000_000), n.mtime.rem_euclid(1_000_000_000) as u32);
+    // Its replacement in std is too new for the Rust these builds use.
+    #[allow(deprecated)]
     let _ = filetime::set_symlink_file_times(p, t, t);
 }
 

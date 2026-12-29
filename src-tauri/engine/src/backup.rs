@@ -699,6 +699,12 @@ impl Walk<'_> {
     }
 }
 
+/// Cuts a file into chunks. Where it cuts decides what is recognised as already backed up, so it
+/// must never change for a given chunker (compat.rs).
+pub(crate) fn chunks<R: std::io::Read>(f: R, c: &crate::repo::Chunker) -> impl Iterator<Item = Result<Vec<u8>>> {
+    fastcdc::v2020::StreamCDC::new(f, c.min, c.avg, c.max).map(|c| c.map(|c| c.data).map_err(|e| Error::new(e.to_string())))
+}
+
 /// Reads a file and stores its chunks.
 fn read_file(repo: &Repo, ctl: &Control, job: &Job, remote: &[Option<RemoteSource>]) -> Result<Vec<Id>> {
     let f: Box<dyn std::io::Read + Send> = match &job.remote {
@@ -708,12 +714,12 @@ fn read_file(repo: &Repo, ctl: &Control, job: &Job, remote: &[Option<RemoteSourc
     let c = &repo.config.chunker;
     let mut ids = Vec::new();
     let mut got = 0u64;
-    for chunk in fastcdc::v2020::StreamCDC::new(f, c.min, c.avg, c.max) {
+    for chunk in chunks(f, c) {
         ctl.checkpoint()?;
-        let chunk = chunk.map_err(|e| Error::new(e.to_string()))?;
-        ctl.progress.bytes_read.fetch_add(chunk.length as u64, Relaxed);
-        got += chunk.length as u64;
-        ids.push(repo.add(Kind::Data, &chunk.data)?.0);
+        let chunk = chunk?;
+        ctl.progress.bytes_read.fetch_add(chunk.len() as u64, Relaxed);
+        got += chunk.len() as u64;
+        ids.push(repo.add(Kind::Data, &chunk)?.0);
     }
     // A download cut off early would otherwise look like a shorter file. (A local file may
     // really change size while it's read, when there's no still copy.)

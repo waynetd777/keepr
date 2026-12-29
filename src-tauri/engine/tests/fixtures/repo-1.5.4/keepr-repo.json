@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "054cc8124f4e28a172ca1dc78f577b95f9b89c3f7e6ef49c71dfaeea50f43d3b",
+  "created": "2026-12-29T17:14:33.346106+00:00",
+  "chunker": {
+    "min": 262144,
+    "avg": 1048576,
+    "max": 4194304
+  },
+  "encryption": {
+    "kdf": {
+      "alg": "argon2id",
+      "m_kib": 65536,
+      "t": 3,
+      "p": 1,
+      "salt": "97b086352bb55774c9e956f5c4d6f1ae"
+    },
+    "password_key": "a9401a401afd48465e721ad45d21721f8c9dc9422f05cba4851681e6a33b18912247a8bfa1845cc0d03b1775c7b6c75d3f92207218b490b4a904fef94262597c09fccde4808c6b7a",
+    "recovery_key": "7836e78cd7d9eb1a078ce5b7a87e64923431449a64a558d7203500559284d3f31245bf9d814211812703c57ff5e1094fde1e4b674146520ed04649421c4b25404d65c647dd4b396f"
+  }
+}

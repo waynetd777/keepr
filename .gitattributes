@@ -6,3 +6,5 @@
 _sift/journal.jsonl    merge=union
 _sift/files.jsonl      merge=union
 _sift/decisions.jsonl  merge=union
+# A real repository made by an old version: every byte as it was.
+src-tauri/engine/tests/fixtures/** -text
