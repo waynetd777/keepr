@@ -26,17 +26,20 @@ check:
 	python3 -m unittest discover -s tools -p "*_test.py"
 	@$(MAKE) --no-print-directory lint
 
-## Formatting (rustfmt, Prettier), Clippy, ESLint and the licence headers, all checked, nothing changed.
+## Formatting (rustfmt, Prettier), Clippy, ESLint, ruff, SwiftLint and the licence headers, all checked, nothing changed.
 lint:
 	cd src-tauri && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings
 	npx prettier --check .
 	npx eslint .
+	ruff check tools && ruff format --check tools
+	swiftlint lint --strict --quiet
 	python3 tools/license_headers.py --check
 
 ## Reformat everything, and add the licence header to any source file without one.
 fmt:
 	cd src-tauri && cargo fmt --all
 	npx prettier --write .
+	ruff check --fix tools && ruff format tools
 	python3 tools/license_headers.py
 
 test: check

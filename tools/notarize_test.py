@@ -21,7 +21,8 @@ class SettingsTest(unittest.TestCase):
 
     def test_ready(self):
         self.assertEqual(
-            problems({"APPLE_SIGNING_IDENTITY": "Developer ID Application: Maya Example (ABCDE12345)", "NOTARY_PROFILE": "apple-notary"}), []
+            problems({"APPLE_SIGNING_IDENTITY": "Developer ID Application: Maya Example (ABCDE12345)", "NOTARY_PROFILE": "apple-notary"}),
+            [],
         )
 
     def test_other_certificates_and_no_profile_are_refused(self):

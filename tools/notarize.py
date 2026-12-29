@@ -50,7 +50,7 @@ def problems(conf: dict[str, str]) -> list[str]:
 
 def run(*cmd: str) -> str:
     print("+", " ".join(cmd), flush=True)
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    result = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if result.returncode:
         sys.exit(f"notarize: {cmd[0]} {cmd[1]} failed:\n{result.stdout}{result.stderr}")
     return result.stdout
@@ -61,7 +61,7 @@ def submit(path: Path, profile: str):
     out = json.loads(run("xcrun", "notarytool", "submit", str(path), "--keychain-profile", profile, "--wait", "--output-format", "json"))
     if out.get("status") != "Accepted":
         log = subprocess.run(
-            ["xcrun", "notarytool", "log", out.get("id", ""), "--keychain-profile", profile], capture_output=True, text=True
+            ["xcrun", "notarytool", "log", out.get("id", ""), "--keychain-profile", profile], capture_output=True, text=True, check=False
         )
         sys.exit(f"notarize: Apple said {out.get('status')} for {path.name}\n{log.stdout}{log.stderr}")
     print(f"notarised {path.name}")

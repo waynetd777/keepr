@@ -29,7 +29,7 @@ def app_processes() -> list[tuple[int, str]]:
     """(pid, command line) of every Keepr.exe that is the app: started with no arguments or with
     --login, not Keepr Helper (--helper-…) or a command-line job (a subcommand)."""
     out = subprocess.run(
-        PS + ['Get-CimInstance Win32_Process -Filter "Name=\'Keepr.exe\'" | ForEach-Object { "$($_.ProcessId)`t$($_.CommandLine)" }'],
+        [*PS, 'Get-CimInstance Win32_Process -Filter "Name=\'Keepr.exe\'" | ForEach-Object { "$($_.ProcessId)`t$($_.CommandLine)" }'],
         capture_output=True,
         text=True,
         check=False,

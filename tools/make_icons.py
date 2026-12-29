@@ -42,12 +42,13 @@ def app_icon():
     grad = Image.new("RGBA", (1, S))
     for y in range(S):
         t = y / S
-        grad.putpixel((0, y), tuple(int(a + (b - a) * t) for a, b in zip(TILE_TOP, TILE_BOTTOM)) + (255,))
+        grad.putpixel((0, y), (*tuple(int(a + (b - a) * t) for a, b in zip(TILE_TOP, TILE_BOTTOM, strict=False)), 255))
     grad = grad.resize((S, S))
     mask = Image.new("L", (S, S), 0)
     ImageDraw.Draw(mask).rounded_rectangle((m, m, S - m, S - m), radius=185 * SS, fill=255)
     tile.paste(grad, (0, 0), mask)
     from PIL import ImageFilter
+
     shadow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     ImageDraw.Draw(shadow).rounded_rectangle((m, m + 10 * SS, S - m, S - m + 10 * SS), radius=185 * SS, fill=(0, 0, 0, 70))
     shadow = shadow.filter(ImageFilter.GaussianBlur(14 * SS))
@@ -59,7 +60,7 @@ def app_icon():
     x0, x1, xs = 300 * SS, 724 * SS, 560 * SS
     for y, right in ((380, x1), (512, x1), (644, xs)):
         y *= SS
-        d.rounded_rectangle((x0, y - w // 2, right, y + w // 2), radius=w // 2, fill=INK + (255,))
+        d.rounded_rectangle((x0, y - w // 2, right, y + w // 2), radius=w // 2, fill=(*INK, 255))
     out = ROOT / "design" / "icon.png"
     out.parent.mkdir(exist_ok=True)
     img.resize((1024, 1024), Image.LANCZOS).save(out)
@@ -91,17 +92,17 @@ def tray_win(name, extra=None):
     S = 32 * SS
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle((1 * SS, 1 * SS, 31 * SS, 31 * SS), radius=7 * SS, fill=GREEN + (255,))
+    d.rounded_rectangle((1 * SS, 1 * SS, 31 * SS, 31 * SS), radius=7 * SS, fill=(*GREEN, 255))
     w = 4 * SS
     x0, x1, xs = 7 * SS, 25 * SS, 18 * SS
     for y, right in ((10, x1), (16, x1), (22, xs)):
         y *= SS
-        d.rounded_rectangle((x0, y - w // 2, right, y + w // 2), radius=w // 2, fill=INK + (255,))
+        d.rounded_rectangle((x0, y - w // 2, right, y + w // 2), radius=w // 2, fill=(*INK, 255))
     if extra:
         cx, cy, r = 24 * SS, 24 * SS, 7 * SS
         colour = (15, 122, 92) if extra == "busy" else (224, 142, 11)
         d.ellipse((cx - r - SS, cy - r - SS, cx + r + SS, cy + r + SS), fill=(255, 255, 255, 255))
-        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=colour + (255,))
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(*colour, 255))
         if extra == "alert":
             d.rounded_rectangle((cx - SS, cy - 4 * SS, cx + SS, cy + SS), radius=SS, fill=(255, 255, 255, 255))
             d.ellipse((cx - SS, cy + 2 * SS, cx + SS, cy + 4 * SS), fill=(255, 255, 255, 255))

@@ -10,6 +10,7 @@
 The source files are the tracked ones with a known comment style, outside _sift/ (sift's own
 runtime, which has its own licence).
 """
+
 import pathlib
 import subprocess
 import sys

@@ -19,7 +19,12 @@ profile (tools/notarize.py), or while the working tree has changes other than a 
 earlier try, so what's released is what's committed. After a failure, run it again: a version with
 no release yet is kept, so it carries on with the same one.
 """
-import json, os, shlex, subprocess, sys
+
+import json
+import os
+import shlex
+import subprocess
+import sys
 from pathlib import Path
 
 from bump_version import released

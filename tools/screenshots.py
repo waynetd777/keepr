@@ -52,6 +52,7 @@ DEV_URL = "http://localhost:1420"
 WIDTH = 1400
 SETTLE = 5.0
 
+
 def to_srgb(im):
     icc = im.info.get("icc_profile")
     if icc:
@@ -111,7 +112,10 @@ def make_demo():
     for i, name in enumerate(["To the body corporate", "Insurance claim", "Reference for Sam"]):
         write(docs / "Letters" / f"{name}.pages", noise(90_000 + i * 20_000, 10 + i))
     write(docs / "Wedding speech.pages", noise(2_330_000, 4))
-    write(proj / "keepr" / "design-notes.md", "# Keepr design notes\n\nThe strata show how much changed each day.\nRestore starts from a moment, not a file.\n")
+    write(
+        proj / "keepr" / "design-notes.md",
+        "# Keepr design notes\n\nThe strata show how much changed each day.\nRestore starts from a moment, not a file.\n",
+    )
     write(proj / "keepr" / "icon.png", noise(640_000, 5))
     for i in range(12):
         write(proj / "two-edged-sword" / "src" / f"screen{i}.tsx", f"export const screen{i} = () => null;\n" * 40)
@@ -126,19 +130,34 @@ def make_demo():
 
     def plan(pid, name, sources, dest, every, at="02:00"):
         return {
-            "id": pid, "name": name, "enabled": True, "sources": [{"kind": "folder", "path": str(s)} for s in sources],
-            "destination": dest, "folder": f"{name.replace(' & ', '-').replace(' ', '-')} {pid[:6]}",
+            "id": pid,
+            "name": name,
+            "enabled": True,
+            "sources": [{"kind": "folder", "path": str(s)} for s in sources],
+            "destination": dest,
+            "folder": f"{name.replace(' & ', '-').replace(' ', '-')} {pid[:6]}",
             "schedule": {"every": every, "at": at, "weekday": 0},
             "retention": {"allHours": 24, "dailyDays": 30, "weeklyWeeks": 52, "monthlyMonths": 0, "keepDeletedDays": 90},
-            "excludes": ex, "gitignore": True, "skipCloudOnly": True, "skipMarked": True, "maxFileSize": 0, "encrypted": False,
-            "fullEvery": "weekly", "checkEvery": "weekly",
+            "excludes": ex,
+            "gitignore": True,
+            "skipCloudOnly": True,
+            "skipMarked": True,
+            "maxFileSize": 0,
+            "encrypted": False,
+            "fullEvery": "weekly",
+            "checkEvery": "weekly",
             "conditions": {"catchUp": True, "onBattery": True, "minBattery": 20, "noHotspot": True, "limitMbps": 0},
         }
 
     config = {
         "destinations": [
             {"id": "nas000000001", "name": "Backups", "place": {"kind": "folder", "path": str(nas)}, "disconnectAfter": True},
-            {"id": "ssd000000001", "name": "Archive SSD", "place": {"kind": "folder", "path": "/Volumes/Keepr Demo Archive SSD/Keepr"}, "disconnectAfter": True},
+            {
+                "id": "ssd000000001",
+                "name": "Archive SSD",
+                "place": {"kind": "folder", "path": "/Volumes/Keepr Demo Archive SSD/Keepr"},
+                "disconnectAfter": True,
+            },
         ],
         "plans": [
             plan("docs00000001", "Documents & Projects", [docs, proj], "nas000000001", "hourly"),
@@ -150,15 +169,17 @@ def make_demo():
     write(DEMO / "data" / "config.json", json.dumps(config, indent=2))
 
     def back_up(*ids):
-        r = subprocess.run([str(BIN), "back-up", "--quiet", *ids], env=env(), capture_output=True, text=True)
+        r = subprocess.run([str(BIN), "back-up", "--quiet", *ids], env=env(), capture_output=True, text=True, check=False)
         print("   ", r.stdout.strip().replace("\n", "\n    "))
 
     print("demo backups:")
     back_up("docs00000001", "pics00000001", "note00000001")
     edits = [
         lambda: write(docs / "Finance" / "Budget 2026.numbers", noise(413_500, 6)),
-        lambda: write(proj / "keepr" / "design-notes.md", (proj / "keepr" / "design-notes.md").read_text() + "Versions go down the side.\n"),
-        lambda: (docs / "Finance" / "Bond statement August.pdf").unlink(),
+        lambda: write(
+            proj / "keepr" / "design-notes.md", (proj / "keepr" / "design-notes.md").read_text() + "Versions go down the side.\n"
+        ),
+        (docs / "Finance" / "Bond statement August.pdf").unlink,
         lambda: write(docs / "Finance" / "Budget 2026.numbers", noise(414_200, 7)),
     ]
     for e in edits:
@@ -213,7 +234,7 @@ def chrome(im, theme):
     fill, rim = ((230, 231, 233), (220, 221, 223)) if theme == "light" else ((126, 127, 129), (140, 141, 143))
     for cx in (23.5, 46, 68.5):
         cy, r = 19, 7
-        d.ellipse([(cx - r) * k, (cy - r) * k, (cx + r) * k, (cy + r) * k], fill=fill + (255,), outline=rim + (255,), width=k)
+        d.ellipse([(cx - r) * k, (cy - r) * k, (cx + r) * k, (cy + r) * k], fill=(*fill, 255), outline=(*rim, 255), width=k)
     im = Image.alpha_composite(im.convert("RGBA"), over.resize((w, h), Image.LANCZOS))
     mask = Image.new("L", (w * k, h * k))
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, w * k - 1, h * k - 1], radius=16 * k, fill=255)

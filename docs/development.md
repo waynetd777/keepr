@@ -8,7 +8,7 @@ Tauri 2, with a React and TypeScript frontend (Vite) and a Rust backend. The bac
 |---|---|
 | `make dev` | Run the app with the frontend hot-reloading; Rust changes need it run again (`--no-watch`), since each relaunch asks for the Keychain password |
 | `make check` | The engine's and the app's Rust tests, the TypeScript check and tests, the tools' Python tests (`tools/*_test.py`), then `make lint` |
-| `make lint` | rustfmt, Clippy (warnings are errors), Prettier and ESLint, and a licence header on every source file; checks only |
+| `make lint` | rustfmt, Clippy (warnings are errors), Prettier, ESLint, ruff and SwiftLint, and a licence header on every source file; checks only |
 | `make fmt` | Reformat the Rust and TypeScript, and add the licence header where it's missing |
 | `make app` | Bump the version (1.0.0 → 1.0.1) once the current one has a release, and build the .app, signed with the identity in `signing.local` if there is one (not notarised) |
 | `make install-app` | Build it and replace the copy in /Applications |
